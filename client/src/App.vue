@@ -9,6 +9,9 @@
         <router-link to="/confess" class="nav-link" :class="{ active: $route.path === '/confess' }">
           倾诉秘密
         </router-link>
+        <router-link to="/backup" class="nav-link" :class="{ active: $route.path === '/backup' }">
+          备份中心
+        </router-link>
       </nav>
     </header>
     <main class="main">

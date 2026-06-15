@@ -53,6 +53,18 @@ body {
   background: rgba(255, 255, 255, 0.3);
 }
 
+.card .btn-secondary {
+  background: #f0f0f0;
+  color: #555;
+  backdrop-filter: none;
+  border: 1px solid #ddd;
+}
+
+.card .btn-secondary:hover {
+  background: #e5e5e5;
+  color: #333;
+}
+
 .card {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
