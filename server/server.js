@@ -93,6 +93,15 @@ function isValidDate(str) {
   return d instanceof Date && !isNaN(d);
 }
 
+function safeStringify(obj, maxLen = 200) {
+  try {
+    const str = JSON.stringify(obj);
+    return str.length > maxLen ? str.slice(0, maxLen) + '...' : str;
+  } catch (e) {
+    return '[无法序列化的对象]';
+  }
+}
+
 app.post('/api/secrets', (req, res) => {
   try {
     const { content } = req.body;
@@ -201,12 +210,14 @@ app.post('/api/backup/preview', (req, res) => {
         total: 0,
         new: 0,
         duplicate: 0,
+        batchDuplicate: 0,
         invalid: 0
       },
       details: {},
       importPlan: {
         toAdd: {},
-        duplicateIds: {}
+        duplicateIds: {},
+        batchDuplicateIds: {}
       }
     };
 
@@ -223,12 +234,15 @@ app.post('/api/backup/preview', (req, res) => {
         total: importedItems.length,
         new: 0,
         duplicate: 0,
+        batchDuplicate: 0,
         invalid: 0,
         invalidItems: []
       };
 
       const toAdd = [];
       const duplicateIds = [];
+      const batchDuplicateIds = [];
+      const batchIds = new Set();
 
       importedItems.forEach((item, index) => {
         preview.summary.total++;
@@ -239,7 +253,8 @@ app.post('/api/backup/preview', (req, res) => {
           detail.invalidItems.push({
             index,
             reason: '字段缺失或类型错误',
-            raw: Object.keys(item).length > 5 ? '[对象过长，已省略]' : JSON.stringify(item).slice(0, 200)
+            id: item.id,
+            raw: safeStringify(item, 200)
           });
           return;
         }
@@ -250,7 +265,8 @@ app.post('/api/backup/preview', (req, res) => {
           detail.invalidItems.push({
             index,
             reason: '日期格式无效',
-            id: item.id
+            id: item.id,
+            raw: safeStringify(item, 200)
           });
           return;
         }
@@ -262,6 +278,14 @@ app.post('/api/backup/preview', (req, res) => {
           return;
         }
 
+        if (batchIds.has(item.id)) {
+          detail.batchDuplicate++;
+          preview.summary.batchDuplicate++;
+          batchDuplicateIds.push(item.id);
+          return;
+        }
+
+        batchIds.add(item.id);
         detail.new++;
         preview.summary.new++;
         toAdd.push(item);
@@ -270,6 +294,7 @@ app.post('/api/backup/preview', (req, res) => {
       preview.details[key] = detail;
       preview.importPlan.toAdd[key] = toAdd;
       preview.importPlan.duplicateIds[key] = duplicateIds;
+      preview.importPlan.batchDuplicateIds[key] = batchDuplicateIds;
     });
 
     res.json({
@@ -300,7 +325,9 @@ app.post('/api/backup/import', (req, res) => {
       imported: {},
       totalImported: 0,
       skipped: {},
+      batchSkipped: {},
       totalSkipped: 0,
+      totalBatchSkipped: 0,
       mergedAt: new Date().toISOString()
     };
 
@@ -317,15 +344,33 @@ app.post('/api/backup/import', (req, res) => {
       });
 
       const existingIdsSet = new Set(existingData[key].map(item => item.id));
-      const uniqueItems = validItems.filter(item => !existingIdsSet.has(item.id));
+      const batchIds = new Set();
+      const uniqueItems = [];
+      let skippedCount = 0;
+      let batchSkippedCount = 0;
+
+      validItems.forEach(item => {
+        if (existingIdsSet.has(item.id)) {
+          skippedCount++;
+          return;
+        }
+        if (batchIds.has(item.id)) {
+          batchSkippedCount++;
+          return;
+        }
+        batchIds.add(item.id);
+        uniqueItems.push(item);
+      });
 
       existingData[key] = existingData[key].concat(uniqueItems);
       writeData(key, existingData[key]);
 
       result.imported[key] = uniqueItems.length;
       result.totalImported += uniqueItems.length;
-      result.skipped[key] = validItems.length - uniqueItems.length;
-      result.totalSkipped += validItems.length - uniqueItems.length;
+      result.skipped[key] = skippedCount;
+      result.batchSkipped[key] = batchSkippedCount;
+      result.totalSkipped += skippedCount;
+      result.totalBatchSkipped += batchSkippedCount;
     });
 
     res.json(result);

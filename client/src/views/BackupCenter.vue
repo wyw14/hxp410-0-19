@@ -91,7 +91,11 @@
             </div>
             <div class="summary-card duplicate">
               <div class="summary-value">{{ previewResult.preview.summary.duplicate }}</div>
-              <div class="summary-label">重复跳过</div>
+              <div class="summary-label">库内重复</div>
+            </div>
+            <div class="summary-card batch-duplicate">
+              <div class="summary-value">{{ previewResult.preview.summary.batchDuplicate }}</div>
+              <div class="summary-label">批内重复</div>
             </div>
             <div class="summary-card invalid">
               <div class="summary-value">{{ previewResult.preview.summary.invalid }}</div>
@@ -106,7 +110,8 @@
                 <div class="detail-cell">数据类型</div>
                 <div class="detail-cell">总计</div>
                 <div class="detail-cell">新增</div>
-                <div class="detail-cell">重复</div>
+                <div class="detail-cell">库内重复</div>
+                <div class="detail-cell">批内重复</div>
                 <div class="detail-cell">异常</div>
               </div>
               <div
@@ -121,6 +126,7 @@
                 <div class="detail-cell">{{ detail.total }}</div>
                 <div class="detail-cell new-cell">{{ detail.new }}</div>
                 <div class="detail-cell duplicate-cell">{{ detail.duplicate }}</div>
+                <div class="detail-cell batch-duplicate-cell">{{ detail.batchDuplicate || 0 }}</div>
                 <div class="detail-cell invalid-cell">{{ detail.invalid }}</div>
               </div>
             </div>
@@ -150,7 +156,8 @@
           <div v-if="previewResult.preview.summary.new > 0" class="action-section">
             <div class="confirm-tip">
               ✅ 检测到 {{ previewResult.preview.summary.new }} 条新数据可导入，
-              {{ previewResult.preview.summary.duplicate }} 条重复数据将被跳过，
+              {{ previewResult.preview.summary.duplicate }} 条库内重复将被跳过，
+              {{ previewResult.preview.summary.batchDuplicate }} 条批内重复将被跳过，
               {{ previewResult.preview.summary.invalid }} 条异常数据将被忽略。
             </div>
             <div class="action-buttons">
@@ -192,8 +199,12 @@
               <span class="result-value success">{{ importResult.totalImported }} 条</span>
             </div>
             <div class="result-stat">
-              <span class="result-label">跳过重复：</span>
+              <span class="result-label">库内重复跳过：</span>
               <span class="result-value muted">{{ importResult.totalSkipped }} 条</span>
+            </div>
+            <div v-if="importResult.totalBatchSkipped > 0" class="result-stat">
+              <span class="result-label">批内重复跳过：</span>
+              <span class="result-value muted">{{ importResult.totalBatchSkipped }} 条</span>
             </div>
           </div>
           <div class="result-detail" v-for="(count, key) in importResult.imported" :key="key" v-if="count > 0">
@@ -599,7 +610,7 @@ onMounted(() => {
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -636,6 +647,10 @@ onMounted(() => {
   color: #d97706;
 }
 
+.summary-card.batch-duplicate .summary-value {
+  color: #9333ea;
+}
+
 .summary-card.invalid .summary-value {
   color: #dc2626;
 }
@@ -660,7 +675,7 @@ onMounted(() => {
 
 .detail-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr;
   padding: 10px 14px;
   font-size: 13px;
 }
@@ -697,6 +712,10 @@ onMounted(() => {
 
 .duplicate-cell {
   color: #d97706;
+}
+
+.batch-duplicate-cell {
+  color: #9333ea;
 }
 
 .invalid-cell {
@@ -866,7 +885,7 @@ onMounted(() => {
   }
   
   .detail-row {
-    grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr;
     font-size: 11px;
     padding: 8px 10px;
   }
